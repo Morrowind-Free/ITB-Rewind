@@ -169,19 +169,11 @@ public sealed class ReleaseTests : IDisposable
     }
 
     [Fact]
-    public void Bracket_manifest_preserves_custom_lines_and_literal_escapes()
+    public void Manifest_edits_preserve_other_fields_and_literal_escapes()
     {
-        var dir = fixture.Store.Capture(fixture.Write("Legacy", Fixture.Body())).Path!;
+        var dir = fixture.Store.Capture(fixture.Write("Note", Fixture.Body())).Path!;
         var file = Path.Combine(dir, "manifest.lua");
-        File.WriteAllText(file, """
-            manifest = {
-              ["profile"] = "profile_Legacy",
-              ["note"] = "before", -- untouched
-              ["network_max"] = 7,
-              ["protect"] = false,
-              ["custom"] = "future",
-            }
-            """);
+        var digest = ManifestFile.Read(file).FilesHash;
         const string note = "C:\\new\\run \"1\" 🐝";
         fixture.Store.SetNote(dir, note);
         fixture.Store.SetProtected(dir, true);
@@ -189,9 +181,8 @@ public sealed class ReleaseTests : IDisposable
         Assert.Equal(note, fields.Note);
         Assert.True(fields.Protect);
         Assert.Equal(7, fields.NetworkMax);
-        Assert.Equal("profile_Legacy", Restore.Validate(dir));
-        Assert.Contains("-- untouched", File.ReadAllText(file));
-        Assert.Contains("[\"custom\"] = \"future\"", File.ReadAllText(file));
+        Assert.Equal("profile_Note", Restore.Validate(dir));
+        Assert.Equal(digest, fields.FilesHash);
         fixture.Store.SetNote(dir, new string('a', 199) + "🐝");
         Assert.Equal(new string('a', 199), ManifestFile.Read(file).Note);
     }

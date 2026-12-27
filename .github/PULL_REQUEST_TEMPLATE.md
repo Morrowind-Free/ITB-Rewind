@@ -10,4 +10,4 @@
 
 ## Notes for the reviewer
 
-<!-- Data format, compatibility, or anything you were unsure about. -->
+<!-- Data format, integrity checks and remaining risks. -->

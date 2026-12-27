@@ -101,7 +101,7 @@ public sealed class RecoveryTests
         {
             var point = f.Store.Capture(f.Write("A", Fixture.Body(turn: i)), manual: i == 1).Path!;
             if (i == 2) f.Store.SetProtected(point, true);
-            ManifestFile.SetAssignment(Path.Combine(point, "manifest.lua"), "captured_at", $"\"2000-01-0{i}T00:00:00\"");
+            ManifestFile.SetAssignment(Path.Combine(point, "manifest.lua"), "captured_at", $"\"2000-01-0{i}T00:00:00.000\"");
         }
         f.Write("A", Fixture.Body(turn: 3));
         Assert.Equal(0, f.Store.Retention(0));

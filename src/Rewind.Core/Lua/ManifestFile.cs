@@ -28,11 +28,11 @@ public sealed class ManifestFields
     public string ParentId = "";
     public string Group = "keep";
     public string RecycleReason = "";
-    public string RecycleAfter = "";
     public bool Protect;
     public string Label = "";
     public string Note = "";
     public string CapturedAt = "";
+    public DateTime When;
 }
 
 /// <summary>Everything a new snapshot records about itself.</summary>
@@ -64,22 +64,29 @@ public sealed class ManifestDraft
 
 public static class ManifestFile
 {
-    // v1 files may use ["key"] instead of key. Only read simple assignments, never execute Lua.
+    const string Timestamp = "yyyy-MM-ddTHH:mm:ss.fff";
+
+    // Only read the scalar assignments that Write emits. Never execute Lua.
     static readonly Regex Assignment = new(
-        """(?m)^[ \t]*(?:\["(?<key>\w+)"\]|(?<key>\w+))[ \t]*=[ \t]*(?<value>"(?:\\.|[^"\\\r\n])*"|true|false|nil|-?\d+)""");
+        """(?m)^[ \t]*(?<key>\w+)[ \t]*=[ \t]*(?<value>"(?:\\.|[^"\\\r\n])*"|true|false|nil|-?\d+)""");
 
     public static ManifestFields Read(string path)
     {
-        var text = File.ReadAllText(path);
-        if (!text.TrimEnd().EndsWith('}') || !Assignment.IsMatch(text))
+        var text = File.ReadAllText(path).ReplaceLineEndings("\n");
+        if (!text.StartsWith("-- Rewind\nreturn {\n", StringComparison.Ordinal) || !text.TrimEnd().EndsWith('}'))
             throw new RewindException("E_MANIFEST", "Invalid or incomplete manifest: " + path);
         var fields = new ManifestFields();
+        var keys = new HashSet<string>(StringComparer.Ordinal);
         foreach (Match match in Assignment.Matches(text))
         {
+            var key = match.Groups["key"].Value;
+            if (!keys.Add(key)) throw new RewindException("E_MANIFEST", "Duplicate field: " + key);
             var raw = match.Groups["value"].Value;
+            if (key == "protect" && raw is not ("true" or "false"))
+                throw new RewindException("E_MANIFEST", "Invalid protection flag");
             var value = raw.StartsWith('"') ? LuaText.Unquote(raw[1..^1]) : raw;
             int? number = int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : null;
-            switch (match.Groups["key"].Value)
+            switch (key)
             {
                 case "game_version": fields.GameVersion = value; break;
                 case "profile": fields.Profile = value; break;
@@ -96,7 +103,6 @@ public static class ManifestFile
                 case "content_hash": fields.ContentHash = value; break;
                 case "group": fields.Group = value; break;
                 case "recycle_reason": fields.RecycleReason = value; break;
-                case "recycle_after": fields.RecycleAfter = value; break;
                 case "protect": fields.Protect = raw == "true"; break;
                 case "island": fields.Island = number; break;
                 case "region": fields.Region = number; break;
@@ -111,14 +117,21 @@ public static class ManifestFile
             }
         }
 
-        if (fields.Group.Length == 0) fields.Group = "keep";
-        if (fields.Kind.Length == 0) fields.Kind = "manual";
+        if (fields.Origin is not ("manual" or "auto" or "rotation")
+            || !keys.IsSupersetOf(["profile", "kind", "group", "recycle_reason", "protect", "note", "parent_id"])
+            || fields.Kind.Length == 0 || fields.Profile.Length == 0
+            || (fields.Group, fields.RecycleReason) is not (("keep", "") or ("recycle", "age"))
+            || !DateTime.TryParseExact(fields.CapturedAt, Timestamp, CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out fields.When))
+            throw new RewindException("E_MANIFEST", "Invalid snapshot metadata: " + path);
+        if (fields.FilesHash.Length != 64 || fields.ContentHash.Length != 64)
+            throw new RewindException("E_SNAPSHOT_HASH", "Missing or invalid snapshot checksum");
         return fields;
     }
 
     public static void Write(string path, ManifestDraft draft)
     {
-        var captured = draft.CapturedAt.ToString("yyyy-MM-ddTHH:mm:ss.fff", CultureInfo.InvariantCulture);
+        var captured = draft.CapturedAt.ToString(Timestamp, CultureInfo.InvariantCulture);
         var lines = new[]
         {
             "-- Rewind",
@@ -142,7 +155,6 @@ public static class ManifestFile
             "  content_hash = " + LuaText.Quote(draft.ContentHash) + ",",
             "  group = \"keep\",",
             "  recycle_reason = \"\",",
-            "  recycle_after = \"\",",
             "  protect = false,",
             "  label = " + LuaText.Quote(draft.Label) + ",",
             "  note = \"\",",
@@ -167,23 +179,16 @@ public static class ManifestFile
             if (!edits.Remove(match.Groups["key"].Value, out var value)) return match.Value;
             return match.Value[..(match.Groups["value"].Index - match.Index)] + value;
         });
-        if (edits.Count > 0)
-        {
-            var end = text.LastIndexOf('}');
-            if (end < 0) throw new RewindException("E_MANIFEST", "Unclosed manifest: " + path);
-            var newline = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
-            text = text.Insert(end, string.Concat(edits.Select(pair => $"  {pair.Key} = {pair.Value},{newline}")));
-        }
+        if (edits.Count > 0) throw new RewindException("E_MANIFEST", "Missing fields in " + path);
         FileUpdate.WriteText(path, text);
     }
 
-    public static void SetPlacement(string snapshotDirectory, string group, string reason, string after, bool protect)
+    public static void SetPlacement(string snapshotDirectory, string group, string reason, bool protect)
     {
         Update(Path.Combine(snapshotDirectory, "manifest.lua"), new()
         {
             ["group"] = LuaText.Quote(group),
             ["recycle_reason"] = LuaText.Quote(reason),
-            ["recycle_after"] = LuaText.Quote(after),
             ["protect"] = protect ? "true" : "false",
         });
     }

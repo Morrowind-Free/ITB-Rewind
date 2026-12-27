@@ -46,7 +46,10 @@ public sealed class RestoreService
     static readonly string[] ProfileFiles = ["saveData.lua", "profile.lua", "undoSave.lua"];
     // Keep this order stable. Existing backup checksums depend on it.
     static readonly string[] AllFiles = [.. ProfileFiles, .. StaleAfterRestore];
-    static readonly Regex BackupName = new(@"^\d{8}-\d{6}(-\d+)?$");
+    const string BackupTimestamp = "yyyyMMdd-HHmmss-fffffff";
+
+    static bool IsBackupName(string name) => DateTime.TryParseExact(name, BackupTimestamp,
+        CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
     public string? LastBackup { get; private set; }
 
     static string Digest(string directory)
@@ -81,7 +84,7 @@ public sealed class RestoreService
         string destination;
         do
         {
-            destination = Path.Combine(root, stamp.ToString("yyyyMMdd-HHmmss-fffffff", CultureInfo.InvariantCulture));
+            destination = Path.Combine(root, stamp.ToString(BackupTimestamp, CultureInfo.InvariantCulture));
             stamp = stamp.AddTicks(1);
         } while (Directory.Exists(destination));
 
@@ -120,10 +123,9 @@ public sealed class RestoreService
         {
             if (profile.LinkTarget != null || onlyProfile != null && profile.Name != onlyProfile) continue;
             var backups = profile.EnumerateDirectories()
-                .Where(dir => dir.LinkTarget == null && BackupName.IsMatch(dir.Name))
+                .Where(dir => dir.LinkTarget == null && IsBackupName(dir.Name)
+                    && File.Exists(Path.Combine(dir.FullName, "rewind.sha256")))
                 .OrderByDescending(dir => dir.FullName == LastBackup)
-                .ThenByDescending(dir => dir.Name[..15], StringComparer.Ordinal)
-                .ThenByDescending(dir => dir.Name.Length)
                 .ThenByDescending(dir => dir.Name, StringComparer.Ordinal);
             foreach (var dir in backups.Skip(RewindInfo.BackupKeep))
             {
@@ -169,7 +171,7 @@ public sealed class RestoreService
         foreach (var profile in new DirectoryInfo(paths.BackupRoot).EnumerateDirectories("profile_*"))
         {
             if (profile.LinkTarget != null || !RewindPaths.IsProfile(profile.Name)) continue;
-            foreach (var dir in profile.EnumerateDirectories().Where(d => d.LinkTarget == null && BackupName.IsMatch(d.Name)))
+            foreach (var dir in profile.EnumerateDirectories().Where(d => d.LinkTarget == null && IsBackupName(d.Name)))
             {
                 var row = new SnapshotRow
                 {
@@ -179,7 +181,7 @@ public sealed class RestoreService
                     Kind = "manual",
                     Captured = dir.Name,
                 };
-                DateTime.TryParseExact(dir.Name[..15], "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture,
+                DateTime.TryParseExact(dir.Name, BackupTimestamp, CultureInfo.InvariantCulture,
                     DateTimeStyles.None, out row.When);
                 try
                 {
@@ -211,14 +213,14 @@ public sealed class RestoreService
                 rows.Add(row);
             }
         }
-        return rows.OrderByDescending(r => r.When).ThenByDescending(r => r.Id.Length)
+        return rows.OrderByDescending(r => r.When)
             .ThenByDescending(r => r.Id, StringComparer.Ordinal).ToList();
     }
 
     SaveHealth CheckBackup(string directory, string profile, out string digest)
     {
         var dir = new DirectoryInfo(directory);
-        if (!RewindPaths.IsProfile(profile) || !BackupName.IsMatch(dir.Name) ||
+        if (!RewindPaths.IsProfile(profile) || !IsBackupName(dir.Name) ||
             dir.Parent?.Name != profile || dir.Parent.Parent?.FullName != paths.BackupRoot)
             throw new RewindException("E_SNAPSHOT_PATH", "Invalid backup directory");
         RewindPaths.RejectLink(paths.BackupRoot);
@@ -227,19 +229,19 @@ public sealed class RestoreService
         var checksum = Path.Combine(directory, "rewind.sha256");
         RewindPaths.RejectLink(checksum);
         digest = Digest(directory);
-        if (File.Exists(checksum) && File.ReadAllText(checksum).Trim() != digest)
+        if (!File.Exists(checksum) || File.ReadAllText(checksum).Trim() != digest)
             throw new RewindException("E_SNAPSHOT_HASH", "Backup files have changed");
         SnapshotStore.ValidateCompanions(directory);
         var save = Path.Combine(directory, "saveData.lua");
         if (!File.Exists(save))
         {
-            if (File.Exists(checksum) && File.Exists(Path.Combine(directory, "profile.lua"))) return SaveHealth.Unverified;
+            if (File.Exists(Path.Combine(directory, "profile.lua"))) return SaveHealth.Unverified;
             throw new RewindException("E_SNAPSHOT_INCOMPLETE", "No save in backup");
         }
         var health = SaveInspection.Inspect(File.ReadAllText(save));
         if (health == SaveHealth.Damaged)
             throw new RewindException("E_SNAPSHOT_STRUCTURE", "Damaged backup");
-        return File.Exists(checksum) ? health : SaveHealth.Unverified;
+        return health;
     }
 
     public string Validate(string snapshotDirectory) => Validate(snapshotDirectory, out _);
@@ -258,7 +260,7 @@ public sealed class RestoreService
         if (!File.Exists(manifest) || !File.Exists(Path.Combine(snapshotDirectory, "saveData.lua")))
             throw new RewindException("E_SNAPSHOT_INCOMPLETE", "The snapshot is incomplete");
         var fields = ManifestFile.Read(manifest);
-        if (fields.Profile.Length > 0 && fields.Profile != profile)
+        if (fields.Profile != profile)
             throw new RewindException("E_SNAPSHOT_PROFILE", "Snapshot profile does not match its folder");
         result = store.InspectFiles(snapshotDirectory, fields, refresh: true);
         RewindPaths.RejectLink(Path.Combine(paths.SaveRoot, profile));
@@ -336,7 +338,7 @@ public sealed class RestoreService
             var target = Path.Combine(directory, name);
             if ((backup || ProfileFiles.Contains(name)) && File.Exists(source))
                 update.Stage(target, temp => File.Copy(source, temp));
-            else if (name != "profile.lua" || backup && File.Exists(Path.Combine(sourceDirectory, "rewind.sha256")))
+            else if (name != "profile.lua" || backup)
                 update.Stage(target, null);
         }
         if (sourceHash != CheckRestore(sourceDirectory, profile, backup, existed ? review : null))

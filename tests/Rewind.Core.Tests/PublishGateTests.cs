@@ -65,7 +65,7 @@ public sealed class PublishGateTests : IDisposable
         var point = f.Store.Capture(f.Write("A", Fixture.Body())).Path!;
         var step = Assert.Single(f.Store.List());
         var review = new RestoreReview(step.FilesHash, step.Health, step.FilesHash);
-        ManifestFile.SetAssignment(Path.Combine(point, "manifest.lua"), "files_hash", "\"\"");
+        ManifestFile.SetAssignment(Path.Combine(point, "manifest.lua"), "origin", LuaText.Quote("rotation"));
         Assert.Equal(SaveHealth.Unverified, Service.Verify(point));
         Assert.Equal("E_REVIEW_CHANGED", Assert.Throws<RewindException>(() => Service.Restore(point, review)).Code);
     }
@@ -88,17 +88,38 @@ public sealed class PublishGateTests : IDisposable
         Assert.Equal(Fixture.Body(), File.ReadAllText(Path.Combine(profile, "saveData.lua")));
     }
 
-    [Fact]
-    public void Legacy_backup_does_not_delete_profile_statistics_it_never_captured()
+    [Theory]
+    [InlineData("files_hash")]
+    [InlineData("content_hash")]
+    [InlineData("origin")]
+    [InlineData("profile")]
+    [InlineData("captured_at")]
+    public void Missing_snapshot_metadata_blocks_restore(string key)
     {
         var dir = f.Write("A", Fixture.Body());
-        var stats = Path.Combine(dir, "profile.lua");
-        var original = File.ReadAllBytes(stats);
-        var old = Directory.CreateDirectory(Path.Combine(f.Paths.BackupRoot, "profile_A", "20200101-010101"));
-        File.WriteAllText(Path.Combine(old.FullName, "saveData.lua"), Fixture.Body(turn: 1));
-        Assert.Equal(SaveHealth.Unverified, Assert.Single(Service.Backups()).Health);
-        Service.RestoreBackup(old.FullName, "profile_A");
-        Assert.Equal(original, File.ReadAllBytes(stats));
+        var point = f.Store.Capture(dir).Path!;
+        var manifest = Path.Combine(point, "manifest.lua");
+        var lines = File.ReadAllLines(manifest);
+        File.WriteAllLines(manifest, lines.Where(line => !line.TrimStart().StartsWith(key + " = ", StringComparison.Ordinal)));
+        f.Write("A", Fixture.Body(turn: 4));
+        Assert.Equal(SaveHealth.Damaged, Assert.Single(f.Store.List()).Health);
+        Assert.Throws<RewindException>(() => Service.Restore(point));
+        Assert.Equal(Fixture.Body(turn: 4), File.ReadAllText(Path.Combine(dir, "saveData.lua")));
+        Assert.Empty(Service.Backups());
+    }
+
+    [Fact]
+    public void A_backup_without_its_checksum_cannot_be_restored()
+    {
+        var dir = f.Write("A", Fixture.Body());
+        var service = Service;
+        service.BackupProfileFiles(dir);
+        var backup = service.LastBackup!;
+        File.Delete(Path.Combine(backup, "rewind.sha256"));
+        f.Write("A", Fixture.Body(turn: 4));
+        Assert.Equal(SaveHealth.Damaged, Assert.Single(service.Backups()).Health);
+        Assert.Equal("E_SNAPSHOT_HASH", Assert.Throws<RewindException>(() => service.RestoreBackup(backup, "profile_A")).Code);
+        Assert.Equal(Fixture.Body(turn: 4), File.ReadAllText(Path.Combine(dir, "saveData.lua")));
     }
 
     [Fact]

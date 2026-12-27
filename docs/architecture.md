@@ -37,7 +37,7 @@ Rewind is two projects and a small piece of Lua.
 2. A `FileSystemWatcher` in `TransientSaveWatcher` notices `saveData.lua.old`, which the game writes while rotating saves; this covers the short-lived moments before the file settles.
 3. `AppSession.Sync` compares file signatures (`size + last write`) on a timer, waits until the file size stops changing, then calls `SnapshotStore.Capture`.
 4. `SaveInspection` checks delimiters, strings and top-level tables without executing Lua. `Capture` rejects damaged saves and compares both canonical and raw file digests. It rechecks after copying. An identical manual capture updates the origin.
-5. Primary captures and restores update the profile's `.head` file. The next capture links to a parent in the same profile and run. `Timeline` labels siblings by time and ID at actual forks. Unrelated legacy roots stay unlabeled.
+5. Primary captures and restores update the profile's `.head` file. The next capture links to a parent in the same profile and run. `Timeline` labels siblings by time and ID at actual forks. Entries without a parent have no branch label.
 6. Retention is unlimited by default. Optional 30 or 90 day limits move eligible automatic steps to Trash. The latest, current, manual, noted and pinned steps stay. Only an explicit permanent delete removes a trashed step.
 
 ## Restoring a step
@@ -51,7 +51,7 @@ Rewind is two projects and a small piece of Lua.
 
 The window probes write access first. Windows requests a normal exit. Force quit requires separate confirmation bound to the same process and start time. Rewind waits for stable profile files. Undo validates the profile and `rewind.sha256`, then uses the same staging, backup and rollback path. The result reports profile selection and launch separately.
 
-Version 2.2.1 records the displayed disk and source digests and verification status. Preflight and restore read and compare the bytes again. A new save on exit invalidates the earlier approval. A rotated `saveData.lua.old` is stored without borrowing the current profile or undo data. The profile list includes backup-only profiles.
+The window records the displayed disk and source digests and verification status. Preflight and restore read and compare the bytes again. A new save on exit invalidates the earlier approval. A rotated `saveData.lua.old` is stored without borrowing the current profile or undo data. The profile list includes backup-only profiles.
 
 ## The window
 

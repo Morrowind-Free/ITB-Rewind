@@ -80,11 +80,11 @@ dotnet run --project src/Rewind.Desktop -- --list --json
 2. 在 `Strings.Text` 的每个键上按语言顺序补一段 `|` 分隔的值。
 3. 跑 `rewind --self-test` 或 `StringsTests` 测试；少一种语言、某个值空着、占位符写错都会失败。
 
-每条文案至少要带英文、简体中文、繁体中文；2.0.0 之后新增的键可以只带这三种，其余语言回退到英文。繁体中文缺自己的条目时用简体的，不会掉回英文。
+每条文案都要包含英文、简体中文和繁体中文。其他语言未提供译文时显示英文。
 
 ## 加 manifest 字段
 
-在 `ManifestDraft`/`ManifestFields` 末尾追加，并加到 `ManifestFile.Write`，读取时给默认值，让旧的行还能读。已有字段不改名不换顺序；v1 和 v2 共用这个文件。
+同步更新 `ManifestDraft`、`ManifestFields`、`ManifestFile.Write` 和 `ManifestFile.Read`。在数据格式文档中说明取值和约束，测试写入后读回，以及必填字段缺失时拒绝恢复。
 
 ## 抓画面
 

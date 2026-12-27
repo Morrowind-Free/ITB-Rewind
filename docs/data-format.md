@@ -2,7 +2,7 @@
 
 [中文](data-format.zh.md) · English
 
-Everything Rewind writes is plain text plus PNG, in a folder of its own. The format is shared with v1 on purpose: an older build can open a newer data folder and the other way round.
+Rewind stores snapshots, backups, previews and preferences in a dedicated data folder. Saves and manifests are text files. Previews use PNG.
 
 ## Data folder
 
@@ -23,7 +23,7 @@ ITB-Rewind/
         screen.png          (when a picture was available)
   restore-backups/
     profile_AI/
-      20261206-215003/
+      20261206-215003-1234567/
         saveData.lua
         profile.lua
         undoSave.lua
@@ -57,44 +57,46 @@ A Lua table with a fixed field order. Readers use the order of keys only as a co
 | `slot` | Save slot, when known |
 | `content_hash` | SHA-256 of the canonical save, uppercase hex |
 | `group` | `keep` or `recycle` |
-| `files_hash` | Digest of the three files. Missing values are unverified |
-| `origin` | `manual`, `auto` or `rotation` for a rotated board. Missing legacy values are retained |
+| `files_hash` | Required digest of the three snapshot files |
+| `origin` | `manual`, `auto` or `rotation` for a rotated board |
 | `parent_id` | Optional parent ID within this run |
-| `recycle_reason` | `age` for expired automatic records, `worse` in older records |
-| `recycle_after` | Legacy field ignored for deletion |
+| `recycle_reason` | `age` for expired automatic steps, otherwise an empty string |
 | `protect` | `true` when the row was protected by hand |
-| `label` | The one-line summary written at capture, in v1's Chinese wording; printed by `rewind --list`. The window builds its own line from the fields above, in the game's language. |
+| `label` | Summary at capture time. The window renders localized labels. |
 | `note` | Up to 200 characters |
-| `captured_at` | Local time, `yyyy-MM-ddTHH:mm:ss` |
+| `captured_at` | Local time, `yyyy-MM-ddTHH:mm:ss.fff` |
 
-Example:
+Example with digests shortened for display
 
 ```lua
-manifest = {
-  ["game_version"] = "1.2.93",
-  ["profile"] = "profile_AI",
-  ["kind"] = "turn_start",
-  ["run"] = "100",
-  ["island"] = 0,
-  ["region"] = 3,
-  ["mission"] = "Mission7",
-  ["turn"] = 3,
-  ["team"] = 1,
-  ["actions"] = 0,
-  ["network"] = 5,
-  ["network_max"] = 7,
-  ["damage"] = 0,
-  ["mech_hp"] = 3,
-  ["enemy_hp"] = 4,
-  ["slot"] = "",
-  ["content_hash"] = "8B1F...",
-  ["group"] = "keep",
-  ["recycle_reason"] = "",
-  ["recycle_after"] = "",
-  ["protect"] = false,
-  ["label"] = "第 1 岛 · Accord Repository · 第 3 回合开始 · 电网 5/7",
-  ["note"] = "",
-  ["captured_at"] = "2026-12-06T21:45:12",
+-- Rewind
+return {
+  game_version = "1.2.93",
+  profile = "profile_AI",
+  kind = "turn_start",
+  run = "100",
+  island = 0,
+  region = 3,
+  mission = "Mission7",
+  turn = 3,
+  team = 1,
+  actions = 0,
+  network = 5,
+  network_max = 7,
+  damage = 0,
+  mech_hp = 3,
+  enemy_hp = 4,
+  slot = "",
+  content_hash = "8B1F...",
+  group = "keep",
+  recycle_reason = "",
+  protect = false,
+  label = "第 1 岛 · Accord Repository · 第 3 回合开始 · 电网 5/7",
+  note = "",
+  captured_at = "2026-12-06T21:45:12.000",
+  files_hash = "BD39...",
+  origin = "auto",
+  parent_id = "",
 }
 ```
 
@@ -110,11 +112,11 @@ The hash is taken over a canonical rendering of `saveData.lua`, not over the raw
 - `last_location` is dropped;
 - numbers keep their source form.
 
-The canonical hash preserves compatibility. Since 2.2.0, merging also requires matching raw file digests.
+Deduplication compares both `content_hash` and `files_hash`. A missing or mismatched digest blocks restore.
 
-If canonicalization fails, hash the original text. Since 2.1.0, an optional `files_hash` follows the existing fields. For `saveData.lua`, `profile.lua` and `undoSave.lua` in order, append byte 1 and the raw SHA-256 digest of each present file, or byte 0 for a missing file. Store the SHA-256 of this sequence as uppercase hex. Older records use the checksums they have.
+If canonicalization fails, hash the original text. To calculate `files_hash`, process `saveData.lua`, `profile.lua` and `undoSave.lua` in order. Append byte 1 and the raw SHA-256 digest of each present file, or byte 0 for a missing file. Store the SHA-256 of this sequence as uppercase hex.
 
-Manual deletion adds a `.rewind-trash` marker so even damaged manifests can be recovered. Age-based moves set `group = "recycle"`. The `profile_AI.head` file stores the timeline position. Each new backup's `rewind.sha256` covers all eight files including stale buffers. Recording defaults to `auto=on`. Retention accepts 0 (unlimited), 30 or 90 days.
+Manual deletion adds a `.rewind-trash` marker so even damaged manifests can be recovered. Age-based moves set `group = "recycle"`. The `profile_AI.head` file stores the timeline position. Each backup requires a `rewind.sha256` checksum covering all eight files including stale buffers. Recording defaults to `auto=on`. Retention accepts 0 (unlimited), 30 or 90 days.
 
 ## window-ui.txt
 
@@ -145,13 +147,7 @@ Before a restore, Rewind backs up the existing `saveData.lua`, `profile.lua`, `u
 
 ```text
 2026-12-06 21:45:12 INFO  save     Kept: ...\snapshots\profile_AI\20261206-214512
-2026-12-06 21:45:30 INFO  lua      loaded, version 2.0.0 (已加载，版本 2.0.0)
+2026-12-06 21:45:30 INFO  lua      loaded, version 2.2.1 (已加载，版本 2.2.1)
 ```
 
 Sources: `window`, `save`, `install`, `session`, `lua` (the entry inside the game), `cli`. Consecutive identical lines are counted instead of repeated. Above 512 KB the file is cut to its later 256 KB. The file is UTF-8 without a BOM; Chinese is written as is. The Lua entry puts English and Chinese on the same line, so one line reads the same for both audiences.
-
-## Compatibility rules
-
-- Do not rename or reorder existing manifest fields; add new ones at the end and make readers tolerate their absence.
-- Keep the hash algorithm and canonical form stable, or rows that were deduplicated before will start appearing twice.
-- `screen.png` is optional everywhere; a missing picture is never an error.

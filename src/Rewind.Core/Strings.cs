@@ -5,9 +5,7 @@ namespace Rewind;
 /// <summary>
 /// Interface strings in the same 16 languages the game ships with. Each entry stores one
 /// variant per language, separated by <c>|</c>; the order is <see cref="Languages"/>.
-/// Every entry carries English, Simplified Chinese and Traditional Chinese at least; entries
-/// added after 2.0.0 may stop there. The other languages fall back to English, and Traditional
-/// Chinese falls back to Simplified Chinese rather than to English.
+/// Entries include English and both Chinese variants. Other languages fall back to English.
 /// </summary>
 public static class Strings
 {
@@ -95,7 +93,7 @@ public static class Strings
         Add("damaged", "Damaged|已损坏|已損壞");
         Add("invalid", "This step failed integrity checks. Restore is disabled.|完整性检查未通过，已禁止写回。|完整性檢查未通過，已禁止寫回。");
         Add("rotation", "Previous save only. Keeps the current profile and clears the undo buffer.|仅找回了轮换前的主存档。写回时保留当前档案统计，并清除撤销缓冲。|僅找回了輪換前的主存檔。寫回時保留目前檔案統計，並清除復原緩衝。");
-        Add("unknown_hint", "Unverified save or legacy backup. Continue only if you trust it.|存档格式未识别或旧备份缺少校验信息，仅在信任来源时继续。|存檔格式未識別或舊備份缺少校驗資訊，僅在信任來源時繼續。");
+        Add("unknown_hint", "Review this unverified save. Continue only if you trust its source.|存档未验证，请核对内容并确认来源可信后再继续。|存檔未驗證，請核對內容並確認來源可信後再繼續。");
         Add("force", "Force quit|强制退出|強制結束");
         Add("force_hint", "The game is still open. Quit manually and retry, or force quit and risk losing unsaved moves.|游戏仍在运行。建议先手动退出再重试。强制退出可能丢失未保存的操作。|遊戲仍在執行。建議先手動結束再重試。強制結束可能遺失尚未儲存的操作。");
         Add("force_ok", "Force quit & restore|强制退出并写回|強制結束並寫回");
@@ -188,8 +186,6 @@ public static class Strings
         Add("version", "Version {0}|版本 {0}|版本 {0}|バージョン {0}|버전 {0}|Version {0}|Version {0}|Versione {0}|Wersja {0}|Versão {0}|Версия {0}|Versión {0}|Version {0}|Sürüm {0}|เวอร์ชัน {0}|الإصدار {0}");
         Add("loading", "Reading steps…|正在读取步骤…|正在讀取步驟…|地点を読み込み中…|지점을 읽는 중…|Lecture des points…|Punkte werden gelesen…|Lettura dei punti…|Wczytywanie punktów…|Lendo pontos…|Чтение точек…|Leyendo puntos…|Läser punkter…|Noktalar okunuyor…|กำลังอ่านจุด…|جارٍ قراءة النقاط…");
 
-        // Added in 2.0.0. English, Simplified and Traditional Chinese are complete; the other
-        // languages fall back to English.
         Add("install", "Install mod|安装到游戏|安裝到遊戲");
         Add("uninstall", "Remove mod|从游戏卸载|從遊戲卸載");
         Add("install_done", "Installed. The next launch of the game loads it.|已安装，下次启动游戏就会加载。|已安裝，下次啟動遊戲就會載入。");

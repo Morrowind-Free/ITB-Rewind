@@ -30,5 +30,5 @@ body:
       options:
         - label: It works offline and does not need the game to be modified beyond `mods/rewind`
           required: true
-        - label: It keeps the v1 data format readable
+        - label: It protects player saves and checks data integrity before restoring
           required: true

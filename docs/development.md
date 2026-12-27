@@ -80,11 +80,11 @@ When you add a button, give it an id, add it in `Build`, and handle the id in `C
 2. Add one `|`-separated entry per language to the key in `Strings.Text`.
 3. Run `rewind --self-test` or the `StringsTests` test; it fails when an entry has fewer than three columns, when a variant is empty, or when a placeholder is malformed.
 
-Every entry carries English, Simplified Chinese and Traditional Chinese at least. Entries added after 2.0.0 may stop at those three: the other languages fall back to English, and Traditional Chinese falls back to the Simplified entry rather than to English.
+Include English, Simplified Chinese and Traditional Chinese for each entry. Other languages fall back to English when a translation is unavailable.
 
 ## Adding a manifest field
 
-Append it at the end of `ManifestDraft`/`ManifestFields` and to `ManifestFile.Write`, then read it with a default so older rows still load. Never rename or reorder existing fields; v1 and v2 share this file.
+Update `ManifestDraft`, `ManifestFields`, `ManifestFile.Write` and `ManifestFile.Read` together. Document field values and constraints. Test round trips and verify that missing required fields block restore.
 
 ## Picture capture
 

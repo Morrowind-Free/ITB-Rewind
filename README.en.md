@@ -11,7 +11,7 @@ Returning does not call the game's Reset Turn, so it costs no resets and does no
 The interface follows the game language. The example shows sample saves in Simplified Chinese. See the [dark theme](docs/rewind-2.2-dark.png) and [restore comparison](docs/rewind-2.2-compare.png).
 
 - Cross-platform: one portable single file for Windows, macOS and Linux. No .NET install, no other runtime.
-- Reads older records. Older versions ignore new trash markers. Use a single version per data folder.
+- Verify saves and back up the profile before restoring. Undo a restore or recover deleted steps from Trash.
 - No network access, no changes to the game executable, writes to a save only when you ask.
 
 Version **2.2.1** uses the save format checked against game build 1.2.93. By Morrowind_科学家.
@@ -73,8 +73,8 @@ A rotated `saveData.lua.old` only identifies the previous board. Version 2.2.1 l
 
 - Click the magnifier or press `Ctrl+F` to search notes, missions and local dates (`YYYY-MM-DD`). Combine this with island and kept-step filters. Click a battle heading to fold the group.
 - Automatic recording can be paused. Automatic steps stay indefinitely by default. Choose 30 or 90 days to move older ones to Trash. Manual, noted and pinned steps stay. Tactical stats have no effect on retention.
-- **Details → Delete** moves a step and its preview to Trash. Recover it or delete it permanently there. Legacy old attempts are also available in Trash.
-- Damaged steps remain visible and cannot be restored. Review unverified records before proceeding. These include unknown formats and older records without a complete checksum.
+- **Details → Delete** moves a step and its preview to Trash. Recover it or delete it permanently there.
+- Missing required metadata, missing checksums, damaged files and checksum mismatches block restore. Review unrecognized game saves and rotated boards marked **Unverified** before proceeding.
 - Windows can capture the foreground game window when previews are enabled in Settings. This is off by default. Pictures stay local. Hover to view existing pictures on any platform.
 - Use the arrow keys to navigate, Home and End to jump, N to edit a note, Space to pin, Enter or Delete for confirmation and Esc to go back. Keys 1–3 switch tabs.
 

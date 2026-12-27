@@ -2,7 +2,7 @@
 
 [English](data-format.md) · 中文
 
-Rewind 写出的东西只有纯文本和 PNG，放在自己的目录里。格式刻意和 v1 共用：旧版本能打开新版本的数据目录，反过来也一样。
+Rewind 用独立目录保存记录、备份、预览和设置。存档与清单为文本文件，预览为 PNG。
 
 ## 数据目录
 
@@ -23,7 +23,7 @@ ITB-Rewind/
         screen.png          (拿到画面时才有)
   restore-backups/
     profile_AI/
-      20261206-215003/
+      20261206-215003-1234567/
         saveData.lua
         profile.lua
         undoSave.lua
@@ -57,44 +57,46 @@ ITB-Rewind/
 | `slot` | 存档槽位，知道时才有 |
 | `content_hash` | 规范存档的 SHA-256，大写十六进制 |
 | `group` | `keep` 或 `recycle` |
-| `files_hash` | 三个文件的完整性摘要，缺失时标为未验证 |
-| `origin` | `manual`、`auto` 或 `rotation`（轮换主存档），旧清单缺失时保留 |
+| `files_hash` | 三个文件的完整性摘要，必填 |
+| `origin` | `manual`、`auto` 或 `rotation`（轮换主存档） |
 | `parent_id` | 同局父记录 ID，可为空 |
-| `recycle_reason` | 自动到期为 `age`，兼容旧版 `worse` |
-| `recycle_after` | 旧字段，不再触发删除 |
+| `recycle_reason` | 自动到期为 `age`，正常记录为空字符串 |
 | `protect` | 手动保留过就是 `true` |
-| `label` | 收下时写的一行摘要，沿用 v1 的中文写法，由 `rewind --list` 打印；窗口里的文字是另按当前语言拼的 |
+| `label` | 记录时生成的单行摘要。窗口按游戏语言生成显示文本。 |
 | `note` | 最多 200 字 |
-| `captured_at` | 本地时间，`yyyy-MM-ddTHH:mm:ss` |
+| `captured_at` | 本地时间，`yyyy-MM-ddTHH:mm:ss.fff` |
 
-示例：
+清单示例（摘要仅显示前四位）
 
 ```lua
-manifest = {
-  ["game_version"] = "1.2.93",
-  ["profile"] = "profile_AI",
-  ["kind"] = "turn_start",
-  ["run"] = "100",
-  ["island"] = 0,
-  ["region"] = 3,
-  ["mission"] = "Mission7",
-  ["turn"] = 3,
-  ["team"] = 1,
-  ["actions"] = 0,
-  ["network"] = 5,
-  ["network_max"] = 7,
-  ["damage"] = 0,
-  ["mech_hp"] = 3,
-  ["enemy_hp"] = 4,
-  ["slot"] = "",
-  ["content_hash"] = "8B1F...",
-  ["group"] = "keep",
-  ["recycle_reason"] = "",
-  ["recycle_after"] = "",
-  ["protect"] = false,
-  ["label"] = "第 1 岛 · Accord Repository · 第 3 回合开始 · 电网 5/7",
-  ["note"] = "",
-  ["captured_at"] = "2026-12-06T21:45:12",
+-- Rewind
+return {
+  game_version = "1.2.93",
+  profile = "profile_AI",
+  kind = "turn_start",
+  run = "100",
+  island = 0,
+  region = 3,
+  mission = "Mission7",
+  turn = 3,
+  team = 1,
+  actions = 0,
+  network = 5,
+  network_max = 7,
+  damage = 0,
+  mech_hp = 3,
+  enemy_hp = 4,
+  slot = "",
+  content_hash = "8B1F...",
+  group = "keep",
+  recycle_reason = "",
+  protect = false,
+  label = "第 1 岛 · Accord Repository · 第 3 回合开始 · 电网 5/7",
+  note = "",
+  captured_at = "2026-12-06T21:45:12.000",
+  files_hash = "BD39...",
+  origin = "auto",
+  parent_id = "",
 }
 ```
 
@@ -110,11 +112,11 @@ manifest = {
 - 丢掉 `last_location`；
 - 数字保留源文件的写法。
 
-规范哈希用于兼容旧清单。2.2.0 只有在整套文件的摘要也一致时才会合并记录。
+去重时同时核对 `content_hash` 与 `files_hash`，缺少任一摘要或校验不符都会阻止写回。
 
-规范解析失败时按原文计算哈希。2.1.0 另在清单末尾写入可选的 `files_hash`。按 `saveData.lua`、`profile.lua`、`undoSave.lua` 顺序，存在的文件写入字节 1 和文件原始字节的 SHA-256，缺失的文件写入字节 0。对拼接结果再取 SHA-256，存为大写十六进制。旧清单只校验已有字段。
+规范解析失败时按原文计算哈希。计算 `files_hash` 时，按 `saveData.lua`、`profile.lua`、`undoSave.lua` 顺序，存在的文件写入字节 1 和文件原始字节的 SHA-256，缺失的文件写入字节 0。对拼接结果再取 SHA-256，存为大写十六进制。
 
-手动删除写入 `.rewind-trash` 标记，损坏的清单也可回收。自动移入回收站时写入 `group = "recycle"`。`profile_AI.head` 保存当前时间线节点 ID。每份新备份的 `rewind.sha256` 还覆盖五个轮换或撤销缓冲文件。`auto` 默认开启，`retention` 支持 0（长期）、30、90 天。
+手动删除写入 `.rewind-trash` 标记，损坏的清单也可回收。自动移入回收站时写入 `group = "recycle"`。`profile_AI.head` 保存当前时间线节点 ID。每份备份必须包含 `rewind.sha256`，覆盖三个存档文件和五个轮换或撤销缓冲文件。`auto` 默认开启，`retention` 支持 0（长期）、30、90 天。
 
 ## window-ui.txt
 
@@ -145,13 +147,7 @@ theme=light
 
 ```text
 2026-12-06 21:45:12 INFO  save     Kept: ...\snapshots\profile_AI\20261206-214512
-2026-12-06 21:45:30 INFO  lua      loaded, version 2.0.0 (已加载，版本 2.0.0)
+2026-12-06 21:45:30 INFO  lua      loaded, version 2.2.1 (已加载，版本 2.2.1)
 ```
 
 来源有 `window`、`save`、`install`、`session`、`lua`（游戏里的 Lua 入口）、`cli`。连续相同的行只记一次。超过 512 KB 时截到靠后的 256 KB。整份文件是 UTF-8，不带 BOM，中文直接写，不需要系统代码页配合。
-
-## 兼容规则
-
-- 已有的 manifest 字段不改名、不换顺序；新字段加在末尾，读取方要能容忍它不存在。
-- 哈希算法和规范形式保持稳定，否则以前去重过的行会重新变成两条。
-- `screen.png` 处处可选；没有画面从来不算错误。

@@ -50,24 +50,24 @@ public sealed class SnapshotTests
     public void Different_tactical_attempts_are_never_pruned_by_stats()
     {
         using var fixture = new Fixture();
-        var worse = fixture.Store.Capture(fixture.Write("Dom",
+        var firstStep = fixture.Store.Capture(fixture.Write("Dom",
             Fixture.Body(network: 2, damage: 3, mech: 1, enemy: 9, seed: 7))).Path!;
         var better = fixture.Store.Capture(fixture.Write("Dom",
             Fixture.Body(network: 6, mech: 5, enemy: 1, seed: 7))).Path!;
 
         var rows = fixture.Store.List();
-        Assert.Equal("keep", rows.Single(row => row.Path == worse).Group);
-        Assert.Empty(rows.Single(row => row.Path == worse).RecycleReason);
+        Assert.Equal("keep", rows.Single(row => row.Path == firstStep).Group);
+        Assert.Empty(rows.Single(row => row.Path == firstStep).RecycleReason);
         Assert.Equal("keep", rows.Single(row => row.Path == better).Group);
 
         var oldBest = fixture.Store.Capture(fixture.Write("Latest",
             Fixture.Body(network: 6, mech: 5, enemy: 1, seed: 8))).Path!;
-        var newWorse = fixture.Store.Capture(fixture.Write("Latest",
+        var secondStep = fixture.Store.Capture(fixture.Write("Latest",
             Fixture.Body(network: 2, damage: 3, mech: 1, enemy: 9, seed: 8))).Path!;
 
         var latest = fixture.Store.List().Where(row => row.Profile == "profile_Latest").ToList();
         Assert.Equal("keep", latest.Single(row => row.Path == oldBest).Group);
-        Assert.Equal("keep", latest.Single(row => row.Path == newWorse).Group);
+        Assert.Equal("keep", latest.Single(row => row.Path == secondStep).Group);
     }
 
     [Fact]
@@ -85,12 +85,12 @@ public sealed class SnapshotTests
     }
 
     [Fact]
-    public void Coming_back_to_an_old_position_revives_it()
+    public void Capturing_an_expired_position_revives_it()
     {
         using var fixture = new Fixture();
         var body = Fixture.Body(network: 2, damage: 3, mech: 1, enemy: 9, seed: 11);
         var first = fixture.Store.Capture(fixture.Write("Revive", body)).Path!;
-        ManifestFile.SetPlacement(first, "recycle", "worse", "2099-01-01T00:00:00", false);
+        ManifestFile.SetPlacement(first, "recycle", "age", false);
 
         fixture.Store.Capture(fixture.Write("Revive", Fixture.Body(network: 6, mech: 5, enemy: 1, seed: 11)));
         var again = fixture.Store.Capture(fixture.Write("Revive", body));
@@ -101,7 +101,7 @@ public sealed class SnapshotTests
     }
 
     [Fact]
-    public void Legacy_expiry_does_not_erase_old_attempts()
+    public void Retention_never_empties_the_trash()
     {
         using var fixture = new Fixture();
         var expired = fixture.Store.Capture(fixture.Write("Expire",
@@ -109,7 +109,7 @@ public sealed class SnapshotTests
         fixture.Store.Capture(fixture.Write("Expire",
             Fixture.Body(network: 6, mech: 5, enemy: 1, seed: 10)));
 
-        ManifestFile.SetPlacement(expired, "recycle", "worse", "2000-01-01T00:00:00", false);
+        ManifestFile.SetPlacement(expired, "recycle", "age", false);
         fixture.Store.Retention(30);
         Assert.True(Directory.Exists(expired));
         fixture.Store.Recover(expired);
@@ -125,13 +125,13 @@ public sealed class SnapshotTests
         var copy = Path.Combine(Path.GetDirectoryName(kept)!, "20000101-000000");
         CopyDirectory(kept, copy);
         fixture.Write("Restore", Fixture.Body(turn: 4));
-        ManifestFile.SetAssignment(Path.Combine(copy, "manifest.lua"), "captured_at", "\"2000-01-01T00:00:00\"");
+        ManifestFile.SetAssignment(Path.Combine(copy, "manifest.lua"), "captured_at", "\"2000-01-01T00:00:00.000\"");
         fixture.Store.Retention(30);
         Assert.True(fixture.Store.List().Single(row => row.Path == copy).IsRecycled);
 
         var noted = Path.Combine(Path.GetDirectoryName(kept)!, "20000102-000000");
         CopyDirectory(kept, noted);
-        ManifestFile.SetAssignment(Path.Combine(noted, "manifest.lua"), "captured_at", "\"2000-01-02T00:00:00\"");
+        ManifestFile.SetAssignment(Path.Combine(noted, "manifest.lua"), "captured_at", "\"2000-01-02T00:00:00.000\"");
         ManifestFile.SetNote(noted, "keep");
         fixture.Store.Retention(30);
         Assert.False(fixture.Store.List().Single(row => row.Path == noted).IsRecycled);
@@ -184,18 +184,20 @@ public sealed class SnapshotTests
     public void Keeps_at_most_five_restore_backups_per_profile()
     {
         using var fixture = new Fixture();
-        var profile = Path.Combine(fixture.Paths.BackupRoot, "profile_Cap");
-        for (var n = 1; n <= 6; n++)
-        {
-            var directory = Path.Combine(profile, "2000010" + n.ToString(CultureInfo.InvariantCulture) + "-000000");
-            Directory.CreateDirectory(directory);
-            File.WriteAllText(Path.Combine(directory, "saveData.lua"), "n = " + n);
-        }
+        var profile = fixture.Write("Cap", Fixture.Body());
+        var restore = fixture.Restore;
+        var backupRoot = Path.Combine(fixture.Paths.BackupRoot, "profile_Cap");
+        var unmanaged = Directory.CreateDirectory(Path.Combine(backupRoot, "20000101-000000-0000000"));
+        File.WriteAllText(Path.Combine(unmanaged.FullName, "saveData.lua"), "unmanaged");
+        restore.BackupProfileFiles(profile);
+        var first = restore.LastBackup!;
+        for (var n = 0; n < RewindInfo.BackupKeep; n++)
+            restore.BackupProfileFiles(profile);
 
-        fixture.Restore.RemoveExtraBackups();
-        var left = Directory.GetDirectories(profile);
-        Assert.Equal(5, left.Length);
-        Assert.DoesNotContain(left, path => path.EndsWith("20000101-000000", StringComparison.Ordinal));
+        restore.RemoveExtraBackups();
+        Assert.False(Directory.Exists(first));
+        Assert.True(Directory.Exists(unmanaged.FullName));
+        Assert.Equal(RewindInfo.BackupKeep, Directory.GetFiles(backupRoot, "rewind.sha256", SearchOption.AllDirectories).Length);
     }
 
     static void CopyDirectory(string source, string destination)

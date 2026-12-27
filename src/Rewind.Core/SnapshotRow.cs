@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace Rewind;
 
 /// <summary>One kept step, as the list shows it.</summary>
@@ -18,7 +16,6 @@ public sealed class SnapshotRow
     public string Kind = "manual";
     public string Slot = "";
     public string Hash = "";
-    public string RecycleAfter = "";
     public string RecycleReason = "";
     public int? Network;
     public int? NetworkMax;
@@ -51,13 +48,4 @@ public sealed class SnapshotRow
     public bool IsOnDisk => SaveNode.IsBattleKind(Kind);
 
     public string Directory => Path;
-
-    public static DateTime ParseCaptured(string text)
-    {
-        if (DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var when))
-            return when;
-        if (DateTime.TryParse(text, CultureInfo.CurrentCulture, DateTimeStyles.AssumeLocal, out when))
-            return when;
-        return DateTime.MinValue;
-    }
 }

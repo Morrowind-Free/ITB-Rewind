@@ -18,7 +18,7 @@ Only through the game's own save. Rewind does not call the game's save function 
 Restoring a save brings back the saved board, turn and grid. The game determines subsequent random events, so identical outcomes are not guaranteed.
 
 **Why is a step unverified?**
-Older steps may lack complete checksums. A rotated `saveData.lua.old` also contains only a board. Restoring that board keeps current profile statistics and clears undo data. Prefer a complete record of the same turn when available.
+A structurally intact save may use an unrecognized game format. A rotated `saveData.lua.old` contains only the board. Restoring that board keeps current profile statistics and clears undo data. Prefer a complete record of the same turn when available.
 
 **Why am I asked to compare again?**
 The game may have saved on exit or the selected record may have changed. Save and quit first, then check the destination, current turn and selected record again.
@@ -44,7 +44,7 @@ Check `<game>\mods\rewind\scripts\init.lua` exists. The Mod Loader is Windows-on
 The portable build is unsigned. Check its source and checksum before following system prompts.
 
 **Can I move the data folder?**
-Set `REWIND_DATA_DIR`. Close the app before copying the whole folder. Older versions ignore new trash markers.
+Set `REWIND_DATA_DIR`. Close the app before copying the whole folder.
 
 **Can two copies run at once?**
 Only one window per data folder. Starting a second one brings the first to the front.

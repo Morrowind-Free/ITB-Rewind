@@ -85,6 +85,14 @@ def smoke(binary: Path, root: Path):
     assert all(row["manual"] for row in rows)
     run("--restore", captured["id"], "--force", code=1)
     assert undo.read_bytes() == b"undo = {}"
+    # Even explicit approval cannot override a missing integrity check.
+    manifest = data / "snapshots" / captured["id"] / "manifest.lua"
+    broken.write_bytes(b"profile = {}")
+    lines = manifest.read_text(encoding="utf-8").splitlines()
+    assert any(line.strip().startswith("files_hash = ") for line in lines)
+    manifest.write_text("\n".join(line for line in lines if not line.strip().startswith("files_hash = ")), encoding="utf-8")
+    run("--restore", captured["id"], "--force", code=1)
+    assert undo.read_bytes() == b"undo = {}"
     # Never mix the temporary old board with the current profile or undo buffer.
     old = data / "incoming" / "previous.lua"
     old.write_bytes(later)

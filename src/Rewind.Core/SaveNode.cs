@@ -172,7 +172,7 @@ public sealed class SaveNode
         return count == 0 || sum is > int.MaxValue or < int.MinValue ? null : (int)sum;
     }
 
-    /// <summary>The one-line summary written into the manifest, kept in the same wording as v1.</summary>
+    /// <summary>The one-line summary used for the manifest and CLI listing.</summary>
     public static string Compose(SaveNode? summary = null)
     {
         summary ??= new SaveNode();

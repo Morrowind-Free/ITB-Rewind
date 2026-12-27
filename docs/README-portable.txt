@@ -47,8 +47,9 @@ Save and quit first to keep unsaved moves. Compare the current and target
 saves before restoring. Windows requests a normal exit first. Other platforms
 may require a manual exit. Force quit requires a separate confirmation.
 The result page offers Undo restore. Settings > Restore backups lists the
-latest five backups per profile. Damaged steps cannot be restored. Review
-unverified saves before continuing. CLI restore requires --force for these.
+latest five backups per profile. Missing checksums or damaged files block
+restore, even with --force. Review unverified saves before continuing.
+CLI restore requires --force for these.
 
 Licence: MIT. Into the Breach belongs to Subset Games; no game files are
 included here.

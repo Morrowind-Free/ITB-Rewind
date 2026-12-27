@@ -197,7 +197,7 @@ public sealed class SnapshotStore
                     var fields = ReadManifest(manifest);
                     row.Note = fields.Note;
                     row.Captured = fields.CapturedAt;
-                    row.When = SnapshotRow.ParseCaptured(fields.CapturedAt);
+                    row.When = fields.When;
                     row.Group = fields.Group;
                     row.Protect = fields.Protect;
                     row.ParentId = fields.ParentId;
@@ -206,7 +206,7 @@ public sealed class SnapshotStore
                     row.Automatic = fields.Origin == "auto";
                     row.RecycleReason = fields.RecycleReason;
                     row.Run = fields.Run;
-                    if (fields.Profile.Length > 0 && fields.Profile != profileDir.Name)
+                    if (fields.Profile != profileDir.Name)
                         throw new RewindException("E_SNAPSHOT_PROFILE", "Incorrect profile");
                     (row.Health, row.FilesHash) = InspectFiles(snapshotDir.FullName, fields);
                     var node = ReadNode(save);
@@ -288,15 +288,13 @@ public sealed class SnapshotStore
 
         if (!File.Exists(save)) throw new RewindException("E_SNAPSHOT_INCOMPLETE", "Missing saveData.lua");
         var filesHash = FilesHash(directory);
-        if ((fields.FilesHash.Length > 0 && fields.FilesHash != filesHash)
-            || (fields.ContentHash.Length > 0 &&
-                !string.Equals(fields.ContentHash, ContentHash(save, refresh: true), StringComparison.OrdinalIgnoreCase)))
+        if (fields.FilesHash != filesHash || fields.ContentHash != ContentHash(save, refresh: true))
             throw new RewindException("E_SNAPSHOT_HASH", "Snapshot files changed or are missing");
         var health = SaveInspection.Inspect(File.ReadAllText(save));
         if (health == SaveHealth.Damaged)
             throw new RewindException("E_SNAPSHOT_STRUCTURE", "Malformed or truncated save");
         ValidateCompanions(directory);
-        if (fields.FilesHash.Length == 0 || fields.Origin == "rotation") health = SaveHealth.Unverified;
+        if (fields.Origin == "rotation") health = SaveHealth.Unverified;
         inspections[directory] = (stamp, health, filesHash);
         return (health, filesHash);
     }
@@ -348,7 +346,7 @@ public sealed class SnapshotStore
             {
                 if (!row.Automatic || row.IsPinned || row.IsRecycled || row.Health != SaveHealth.Normal
                     || row.Id == head || row.FilesHash == diskHash || row == latest || row.When == DateTime.MinValue || row.When >= cutoff) continue;
-                ManifestFile.SetPlacement(row.Path, "recycle", "age", "", false);
+                ManifestFile.SetPlacement(row.Path, "recycle", "age", false);
                 moved++;
             }
         }
@@ -372,7 +370,7 @@ public sealed class SnapshotStore
             var recovered = List(false).Find(row => row.Path == directory);
             if (recovered == null || recovered.Health == SaveHealth.Damaged || !recovered.Automatic) return;
         }
-        ManifestFile.SetPlacement(directory, "keep", "", "", true);
+        ManifestFile.SetPlacement(directory, "keep", "", true);
     }
 
     public void SetNote(string snapshotDirectory, string? note)
@@ -385,7 +383,7 @@ public sealed class SnapshotStore
     public void SetProtected(string snapshotDirectory, bool protect)
     {
         paths.SnapshotProfile(snapshotDirectory);
-        ManifestFile.SetPlacement(snapshotDirectory, "keep", "", "", protect);
+        ManifestFile.SetPlacement(snapshotDirectory, "keep", "", protect);
         Log.Info((protect ? "Kept" : "Released") + ": " + snapshotDirectory, "save");
     }
 
@@ -634,7 +632,7 @@ public sealed class SnapshotStore
         try
         {
             var fields = ReadManifest(Path.Combine(latest.FullName, "manifest.lua"));
-            var when = SnapshotRow.ParseCaptured(fields.CapturedAt);
+            var when = fields.When;
             if (fields.Origin == "rotation" || fields.Group == "recycle" || File.Exists(Path.Combine(latest.FullName, ".rewind-trash"))
                 || fields.Profile != profileName || when == DateTime.MinValue
                 || Math.Abs((frameTime - when.ToUniversalTime()).TotalSeconds) > 20) return;
