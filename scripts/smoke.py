@@ -70,7 +70,10 @@ def smoke(binary: Path, root: Path):
     assert save.read_bytes() == later
 
     events = [json.loads(line) for line in run("--watch", "--seconds", "1", "--json").splitlines()]
-    assert events[0]["watching"] == str(saves)
+    # Windows may expand a short (8.3) temp path when normalizing the save root.
+    watched = Path(events[0]["watching"])
+    assert watched.is_absolute() and watched.samefile(saves), (watched, saves)
+    assert not watched.samefile(data), "The watcher must never target the records folder"
     assert events[-1]["count"] == 2 and not events[-1]["error"]
     undo = profile / "undoSave.lua"
     save.write_bytes(original)
