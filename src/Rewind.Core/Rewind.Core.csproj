@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Rewind</RootNamespace>
+    <AssemblyName>Rewind.Core</AssemblyName>
+    <Description>Snapshot engine for the Rewind mod. Cross-platform, no game required to test.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Rewind.Core.Tests" />
+    <InternalsVisibleTo Include="Rewind.Desktop.Smoke" />
+    <EmbeddedResource Include="..\..\mod\scripts\init.lua" LogicalName="mod/scripts/init.lua" />
+    <EmbeddedResource Include="..\..\mod\game\log.lua" LogicalName="mod/game/log.lua" />
+  </ItemGroup>
+
+</Project>

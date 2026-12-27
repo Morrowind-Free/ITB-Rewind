@@ -1,0 +1,97 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore Rewind.slnx
+
+      - name: Build
+        run: dotnet build Rewind.slnx -c Release --no-restore
+
+      - name: Format
+        if: matrix.os == 'ubuntu-latest'
+        run: dotnet format Rewind.slnx --verify-no-changes --no-restore
+
+      - name: Test
+        run: dotnet test tests/Rewind.Core.Tests/Rewind.Core.Tests.csproj -c Release --no-build --logger "trx;LogFileName=results.trx"
+
+      - name: Exercise desktop restore and recovery without a game
+        if: matrix.os == 'windows-latest'
+        run: dotnet run --project tests/Rewind.Desktop.Smoke -c Release --no-build
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.os }}
+          path: "**/results.trx"
+          if-no-files-found: ignore
+
+  package-smoke:
+    # Proves that a portable single file can be produced on each desktop OS.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: macos-latest
+            rid: osx-arm64
+          - os: ubuntu-latest
+            rid: linux-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish
+        run: >
+          dotnet publish src/Rewind.Desktop/Rewind.Desktop.csproj
+          -c Release -r ${{ matrix.rid }} --self-contained true
+          -p:DebugType=embedded -o out
+
+      - name: Exercise portable commands with disposable saves
+        shell: bash
+        run: |
+          if [[ "${{ matrix.rid }}" == win-* ]]; then
+            python scripts/smoke.py ./out/rewind.exe
+          else
+            chmod +x ./out/rewind
+            python3 scripts/smoke.py ./out/rewind
+          fi
+
+      # A folder that is not the game must be refused, never swapped for whichever copy is installed.
+      - name: Refuse a folder that is not the game
+        shell: bash
+        run: |
+          mkdir -p empty-game
+          set +e
+          if [ "${{ matrix.rid }}" = "win-x64" ]; then
+            ./out/rewind.exe --install --game "$PWD/empty-game"
+          else
+            chmod +x ./out/rewind
+            ./out/rewind --install --game "$PWD/empty-game"
+          fi
+          code=$?
+          set -e
+          test "$code" = "3"
+          test ! -d empty-game/mods

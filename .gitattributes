@@ -1,0 +1,17 @@
+* text=auto
+
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.cs text eol=lf
+*.csproj text eol=lf
+*.props text eol=lf
+*.slnx text eol=lf
+*.json text eol=lf
+*.lua text eol=lf
+*.md text eol=lf
+*.sh text eol=lf
+*.txt text eol=lf
+*.yml text eol=lf
+*.py text eol=lf
+*.png binary
+VERSION text eol=lf

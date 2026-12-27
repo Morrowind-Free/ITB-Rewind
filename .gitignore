@@ -1,0 +1,31 @@
+# 本机运行数据和构建产物不进版本库。
+runtime/
+artifacts/
+out/
+stage/
+*.log
+probe_globals.txt
+
+# 编辑器与系统临时文件。
+.vs/
+.vscode/
+bin/
+obj/
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+
+# 打包产生的校验文件。
+SHA256SUMS.txt
+
+# 发布工作目录和本地测试缓存。
+publish/
+dist/
+TestResults/
+__pycache__/
+*.py[cod]
+*.user
+*.suo
+.env
+.env.*

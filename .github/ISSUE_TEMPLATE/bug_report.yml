@@ -1,0 +1,54 @@
+name: Bug report
+description: Something does not work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please attach `log.txt` if you can (Settings → Open log). Remove anything you would rather not share.
+  - type: input
+    id: version
+    attributes:
+      label: Rewind version
+      description: From `rewind --version`
+      placeholder: 2.2.1
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: System
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game build
+      description: Shown in the game's main menu or in the log
+      placeholder: 1.2.93
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what happened instead
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The last lines of `log.txt`, or attach the file
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before posting
+      options:
+        - label: I removed save files and personal paths I do not want to share
+          required: true

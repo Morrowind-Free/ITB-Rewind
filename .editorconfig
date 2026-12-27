@@ -1,0 +1,41 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{csproj,props,targets,xml,axaml,xaml}]
+indent_size = 2
+
+[*.{json,yml,yaml,md}]
+indent_size = 2
+
+[*.lua]
+indent_style = tab
+
+[*.cs]
+dotnet_sort_system_directives_first = true
+csharp_new_line_before_open_brace = all
+csharp_style_namespace_declarations = file_scoped:warning
+
+# Plain data carriers shared with the window and the tests; properties would only add noise.
+dotnet_diagnostic.CA1051.severity = none
+
+# Performance suggestions that fight the readable shape of small helpers.
+dotnet_diagnostic.CA1822.severity = none
+dotnet_diagnostic.CA1859.severity = none
+dotnet_diagnostic.CA1806.severity = none
+
+# Culture is handled deliberately where it matters.
+dotnet_diagnostic.CA1304.severity = none
+dotnet_diagnostic.CA1305.severity = none
+
+# The app writes to the log with short synchronous calls by design.
+dotnet_diagnostic.CA2007.severity = none
+
+dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA1001.severity = none

@@ -1,0 +1,176 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Match tag and VERSION
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          test "$GITHUB_REF_NAME" = "v${version}"
+
+      - name: Restore
+        run: dotnet restore Rewind.slnx
+
+      - name: Build
+        run: dotnet build Rewind.slnx -c Release --no-restore
+
+      - name: Format
+        run: dotnet format Rewind.slnx --verify-no-changes --no-restore
+
+      - name: Test
+        run: dotnet test tests/Rewind.Core.Tests/Rewind.Core.Tests.csproj -c Release --no-build
+
+  package:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: windows-latest
+            rid: win-arm64
+          - os: macos-latest
+            rid: osx-x64
+          - os: macos-latest
+            rid: osx-arm64
+          - os: ubuntu-latest
+            rid: linux-x64
+          - os: ubuntu-latest
+            rid: linux-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Exercise desktop restore and recovery
+        if: matrix.rid == 'win-x64'
+        run: dotnet run --project tests/Rewind.Desktop.Smoke -c Release
+
+      - name: Read version
+        id: version
+        shell: bash
+        run: echo "value=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
+
+      - name: Publish
+        run: >
+          dotnet publish src/Rewind.Desktop/Rewind.Desktop.csproj
+          -c Release -r ${{ matrix.rid }} --self-contained true
+          -p:DebugType=embedded -o publish
+
+      - name: Stage portable files
+        shell: bash
+        run: |
+          test -f LICENSE
+          test -f docs/README-portable.txt
+          mkdir -p stage
+          if [[ "${{ matrix.rid }}" == win-* ]]; then
+            test -f publish/rewind.exe
+            cp publish/rewind.exe stage/rewind.exe
+          else
+            test -f publish/rewind
+            cp publish/rewind stage/rewind
+            chmod +x stage/rewind
+          fi
+          cp LICENSE stage/LICENSE
+          cp docs/README-portable.txt stage/README-portable.txt
+
+      - name: Exercise portable commands on native runners
+        if: matrix.rid == 'win-x64' || matrix.rid == 'linux-x64' || matrix.rid == 'osx-arm64'
+        shell: bash
+        run: |
+          if [[ "${{ matrix.rid }}" == win-* ]]; then
+            python scripts/smoke.py ./stage/rewind.exe
+          else
+            python3 scripts/smoke.py ./stage/rewind
+          fi
+
+      - name: Zip (Windows)
+        if: startsWith(matrix.rid, 'win')
+        shell: pwsh
+        run: Compress-Archive -Path stage/* -DestinationPath "rewind-${{ steps.version.outputs.value }}-${{ matrix.rid }}.zip"
+
+      - name: Zip (macOS and Linux)
+        if: ${{ !startsWith(matrix.rid, 'win') }}
+        shell: bash
+        run: |
+          (cd stage && zip -qr "../rewind-${{ steps.version.outputs.value }}-${{ matrix.rid }}.zip" .)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rewind-${{ matrix.rid }}
+          path: rewind-*.zip
+
+  verify:
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Verify six zips and write checksums
+        shell: bash
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          rids=(win-x64 win-arm64 osx-x64 osx-arm64 linux-x64 linux-arm64)
+          : > dist/SHA256SUMS.txt
+          for rid in "${rids[@]}"; do
+            zip="rewind-${version}-${rid}.zip"
+            test -f "dist/${zip}"
+            (cd dist && sha256sum "$zip" >> SHA256SUMS.txt)
+          done
+          test "$(wc -l < dist/SHA256SUMS.txt)" -eq 6
+          test "$(find dist -maxdepth 1 -name 'rewind-*.zip' | wc -l)" -eq 6
+
+      - name: Check archive contents, permissions and architectures
+        run: python3 scripts/verify_packages.py dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-portable-packages
+          path: dist/*
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    needs: verify
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-portable-packages
+          path: dist
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Rewind ${{ github.ref_name }}
+          fail_on_unmatched_files: true
+          files: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
+          generate_release_notes: true

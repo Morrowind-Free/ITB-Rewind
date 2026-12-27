@@ -1,0 +1,34 @@
+name: Feature request
+description: Suggest a change in behaviour or a new capability
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve
+      description: Describe the situation in the game, not the implementation
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you have in mind
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it belong
+      options:
+        - Window
+        - Command line
+        - Snapshot engine or data format
+        - Docs
+        - Not sure
+  - type: checkboxes
+    id: limits
+    attributes:
+      label: Fit with the project
+      options:
+        - label: It works offline and does not need the game to be modified beyond `mods/rewind`
+          required: true
+        - label: It keeps the v1 data format readable
+          required: true

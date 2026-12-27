@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Rewind.Core/Rewind.Core.csproj" />
+    <Project Path="src/Rewind.Desktop/Rewind.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Rewind.Core.Tests/Rewind.Core.Tests.csproj" />
+    <Project Path="tests/Rewind.Desktop.Smoke/Rewind.Desktop.Smoke.csproj" />
+  </Folder>
+</Solution>

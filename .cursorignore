@@ -1,0 +1,6 @@
+# 本机运行数据、构建产物和测试截图。
+runtime/
+artifacts/
+out/
+tests/out/
+*.log
